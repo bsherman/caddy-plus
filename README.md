@@ -236,16 +236,17 @@ Inspect attached SBOM and provenance attestations with `docker buildx imagetools
 
 Renovate tracks Caddy, Cloudflare, Porkbun, `caddy-l4`, the explicit `golang.org/x/crypto` security override, the Hummingbird XCaddy and core-runtime tag/digest pairs, Trivy, Cosign, and GitHub Action commit pins. Automerge is disabled.
 
-The official hosted Renovate GitHub app must have access to this repository. The release workflow intentionally authorizes automatic publication only for merged pull requests whose author is exactly `renovate[bot]`; other dependency-bot or self-hosted Renovate identities require a manual release.
+The official hosted Renovate GitHub app must have access to this repository. Publication does not depend on who authored a change: any `Containerfile` change that reaches `main` is released.
 
 Image builds run only in these cases:
 
-- A Renovate pull request changes component pins in `Containerfile`.
+- A pull request changes `Containerfile`, `tests/`, or the build workflow. These runs build and test both architectures but do not publish.
+- A `Containerfile` change lands on `main`. These runs publish after verification succeeds.
 - A maintainer starts the workflow manually.
 
-There are no scheduled, push, ordinary pull-request, or Git-tag builds. Renovate opens component pull requests without automerge. Those pull requests build and test both architectures but do not publish.
+There are no scheduled or Git-tag builds. Renovate opens component pull requests without automerge.
 
-When a Renovate component pull request is reviewed and merged into `main`, the closed pull request triggers a native build of both architectures. After verification succeeds, the workflow automatically selects the next unused immutable revision, publishes it, updates the patch/minor/major aliases, scans it, and signs its index digest.
+When a `Containerfile` change lands on `main`, the push triggers a native build of both architectures. After verification succeeds, the workflow automatically selects the next unused immutable revision, publishes it, updates the patch/minor/major aliases, scans it, and signs its index digest.
 
 To release a Renovate update:
 

@@ -6,9 +6,9 @@ on:
       - Containerfile
       - tests/**
       - .github/workflows/build.yml
-  pull_request_target:
-    types:
-      - closed
+  push:
+    branches:
+      - main
     paths:
       - Containerfile
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
         type: boolean
 
 concurrency:
-  group: caddy-plus-${{ (github.event_name == 'pull_request_target' || inputs.publish) && 'release' || github.run_id }}
+  group: caddy-plus-${{ (github.event_name == 'push' || inputs.publish) && 'release' || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -33,24 +33,8 @@ permissions:
   contents: read
 
 jobs:
-  authorize:
-    name: Authorize build trigger
-    runs-on: ubuntu-26.04
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.merged == true &&
-       github.event.pull_request.base.ref == 'main' &&
-       github.event.pull_request.user.login == 'renovate[bot]')
-    steps:
-      - name: Record trigger
-        run: |
-          echo "Build authorized for ${{ github.event_name }} by ${{ github.actor }}"
-
   verify:
     name: Verify linux/${{ matrix.arch }}
-    needs: authorize
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -85,7 +69,7 @@ jobs:
             IMAGE_REVISION=${{ env.SOURCE_REVISION }}
             IMAGE_VERSION=ci-${{ env.SOURCE_REVISION }}
           cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: ${{ (github.event_name == 'pull_request_target' || github.event_name == 'workflow_dispatch') && format('type=gha,mode=max,scope={0},ignore-error=true', matrix.arch) || '' }}
+          cache-to: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && format('type=gha,mode=max,scope={0},ignore-error=true', matrix.arch) || '' }}
 
       - name: Verify image
         env:
@@ -128,13 +112,10 @@ jobs:
     name: Select release version
     needs: verify
     if: >-
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' &&
        inputs.publish &&
-       github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.merged == true &&
-       github.event.pull_request.base.ref == 'main' &&
-       github.event.pull_request.user.login == 'renovate[bot]')
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-26.04
     permissions:
       contents: read
